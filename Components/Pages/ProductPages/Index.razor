@@ -1,0 +1,64 @@
+﻿@page "/products"
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.QuickGrid
+@using CeramicOrder.Data
+@implements IAsyncDisposable
+@inject IDbContextFactory<CeramicOrder.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Изделия категории</PageTitle>
+
+<h1>Изделия категории - @ProductCategoryName</h1>
+<AuthorizeView Roles="Administrator">
+<p>
+    <a href="products/create?productcategoryid=@ProductCategoryId">Добавить</a>
+</p>
+</AuthorizeView>
+<p>
+    <a href="productcategories">Возврат к списку категорий</a>
+</p>
+
+<QuickGrid Class="table" Items="productsQuery">
+    <PropertyColumn Title="Название" Property="product => product.Name" />
+    <PropertyColumn Title="Цена" Property="product => product.Price" />
+    <PropertyColumn Title="Ссылка на фото" Property="product => product.ImageUrl" />
+    <PropertyColumn Title="Количество позиций" Property="product => product.OrderItems!.Count()" />
+    
+    <TemplateColumn Context="product">
+        <a href="@($"orderitems?id={product.ProductId}&op=2")">Позиции</a>|
+        <AuthorizeView Roles="Administrator">
+        <a href="@($"products/edit?productid={product.ProductId}")">Редактировать</a> |
+
+        <a href="@($"products/delete?productid={product.ProductId}")">Удалить</a>
+        </AuthorizeView>
+        <a href="@($"products/details?productid={product.ProductId}")">Просмотр</a> 
+    </TemplateColumn>
+</QuickGrid>
+
+@code {
+    [SupplyParameterFromQuery]
+    public int? ProductCategoryId { get; set; }
+    public string? ProductCategoryName { get; set; }
+    private ApplicationDbContext context = default!;
+    private IQueryable<Product>? productsQuery;
+
+    protected override void OnInitialized()
+    {
+        context = DbFactory.CreateDbContext();
+        if (ProductCategoryId == null)
+        {
+            NavigationManager.NavigateTo("not found");
+        }
+
+        var productcategory = context.ProductCategories.FirstOrDefault(d => d.ProductCategoryId == ProductCategoryId);
+        if (productcategory == null)
+        {
+            NavigationManager.NavigateTo("not found");
+        }
+        ProductCategoryName = productcategory!.Name;
+        productsQuery = context.Products
+            .Where(p => p.ProductCategoryId == ProductCategoryId);
+    }
+
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+}

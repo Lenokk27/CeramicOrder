@@ -1,0 +1,57 @@
+﻿@page "/clients/details"
+@using Microsoft.EntityFrameworkCore
+@using CeramicOrder.Data
+@inject IDbContextFactory<CeramicOrder.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Просмотр</PageTitle>
+
+<h1>Просмотр</h1>
+
+<div>
+    <hr />
+    @if (client is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else {
+        <dl class="row">
+            <dt class="col-sm-2">Фамилия</dt>
+            <dd class="col-sm-10">@client.Surname</dd>
+            <dt class="col-sm-2">Имя</dt>
+            <dd class="col-sm-10">@client.Name</dd>
+            <dt class="col-sm-2">Отчество</dt>
+            <dd class="col-sm-10">@client.SecSurname</dd>
+            <dt class="col-sm-2">Номер телефона</dt>
+            <dd class="col-sm-10">@client.PhoneNumber</dd>
+            <dt class="col-sm-2">Email</dt>
+            <dd class="col-sm-10">@client.Email</dd>
+            <dt class="col-sm-2">Адрес</dt>
+            <dd class="col-sm-10">@client.Address</dd>
+            <dt class="col-sm-2">Дата регистрации</dt>
+            <dd class="col-sm-10">@client.RegistrationDate</dd>
+        </dl>
+        <div>
+            <a href="@($"/clients/edit?clientid={client.ClientId}")">Редактировать</a> |
+            <a href="@($"/clients")">Возврат к списку клиентов</a>
+        </div>
+    }
+</div>
+
+@code {
+    private Client? client;
+
+    [SupplyParameterFromQuery]
+    private int ClientId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        client = await context.Clients.FirstOrDefaultAsync(m => m.ClientId == ClientId);
+
+        if (client is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+}

@@ -1,0 +1,258 @@
+﻿@page "/importexcel"
+@rendermode InteractiveServer
+@using ClosedXML.Excel
+@using Microsoft.EntityFrameworkCore
+@using CeramicOrder.Data
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Импорт из Excel</PageTitle>
+
+<h1>Импорт из Excel</h1>
+
+<p>
+    <label>
+        Укажите файл Excel для импорта:
+        <InputFile OnChange="LoadFiles" />
+    </label>
+</p>
+
+@if (isLoading)
+{
+    <p>Загрузка...</p>
+}
+else
+{
+
+        <div>Количество импортированных городов: @citiesList.Count()</div>
+        <div>Количество импортированных клиентов: @clientsList.Count()</div>
+        <div>Количество импортированных категорий: @categoriesList.Count()</div>
+        <div>Количество импортированных изделий: @productsList.Count()</div>
+        <div>Количество импортированных заказов: @ordersList.Count()</div>
+        <div>Количество импортированных позиций: @orderItemsList.Count()</div>
+
+        @if (StartTime != null)
+        {
+            TimeSpan ts = (EndTime ?? DateTime.Now).Subtract(StartTime ?? DateTime.Now);
+            <div>
+                Время выполнения: @String.Format("{0:00}:{1:00}", ts.Seconds, ts.Milliseconds / 10)
+            </div>
+        }
+
+}
+
+@if (!string.IsNullOrEmpty(ErrorMessage))
+{
+    <div class="alert alert-danger">Ошибка: @ErrorMessage</div>
+}
+
+@code {
+    public string ErrorMessage { get; set; } = "";
+    DateTime? StartTime;
+    DateTime? EndTime;
+    private bool isLoading;
+    string? errworksheet { get; set; } = "";
+    int? errindexrow { get; set; } = 0;
+    const int MAX_FILESIZE = 5000 * 1024; // 5 MB
+
+    public List<City> citiesList = new();
+    public List<Client> clientsList = new();
+    public List<ProductCategory> categoriesList = new();
+    public List<Product> productsList = new();
+    public List<Order> ordersList = new();
+    public List<OrderItem> orderItemsList = new();
+
+    private async Task LoadFiles(InputFileChangeEventArgs e)
+    {
+        isLoading = true;
+        var browserFile = e.File;
+
+        if (browserFile != null)
+        {
+            try
+            {
+                using (var fileStream = browserFile.OpenReadStream(MAX_FILESIZE))
+                {
+                    citiesList = new();
+                    clientsList = new();
+                    categoriesList = new();
+                    productsList = new();
+                    ordersList = new();
+                    orderItemsList = new();
+
+                    var randomFile = Path.GetTempFileName();
+                    var extension = Path.GetExtension(browserFile.Name);
+                    var targetFilePath = Path.ChangeExtension(randomFile, extension);
+
+                    using (var destinationStream = new FileStream(targetFilePath, FileMode.Create))
+                    {
+                        await fileStream.CopyToAsync(destinationStream);
+                        StartTime = DateTime.Now;
+                        await GetDataTableFromExcelAsync(destinationStream);
+                        EndTime = DateTime.Now;
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                ErrorMessage = exception.Message;
+            }
+        }
+
+        isLoading = false;
+    }
+
+    public async Task GetDataTableFromExcelAsync(FileStream file)
+    {
+        using var context = DbFactory.CreateDbContext();
+        using (XLWorkbook workbook = new XLWorkbook(file))
+        {
+            try
+            {
+                foreach (IXLWorksheet worksheet in workbook.Worksheets)
+                {
+                    errindexrow = 1;
+                    errworksheet = worksheet.Name;
+
+                    if (worksheet.Name == "Cities")
+                    {
+                        foreach (IXLRow row in worksheet.RowsUsed().Skip(1))
+                        {
+                            errindexrow++;
+                            var range = worksheet.RangeUsed();
+                            var table = range!.AsTable();
+                            City city = new City
+                                {
+                                    CityId = int.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "CityId").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    CityName = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "CityName").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()
+                                };
+                            citiesList.Add(city);
+                        }
+                    }
+                    else if (worksheet.Name == "Clients")
+                    {
+                        foreach (IXLRow row in worksheet.RowsUsed().Skip(1))
+                        {
+                            errindexrow++;
+                            var range = worksheet.RangeUsed();
+                            var table = range!.AsTable();
+                            Client client = new Client
+                                {
+                                    ClientId = int.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "ClientId").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    Surname = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "Surname").RangeAddress.FirstAddress.ColumnNumber).Value.ToString(),
+                                    Name = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "Name").RangeAddress.FirstAddress.ColumnNumber).Value.ToString(),
+                                    SecSurname = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "SecSurname").RangeAddress.FirstAddress.ColumnNumber).Value.ToString(),
+                                    PhoneNumber = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "PhoneNumber").RangeAddress.FirstAddress.ColumnNumber).Value.ToString(),
+                                    Email = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "Email").RangeAddress.FirstAddress.ColumnNumber).Value.ToString(),
+                                    Address = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "Address").RangeAddress.FirstAddress.ColumnNumber).Value.ToString(),
+                                    RegistrationDate = DateTime.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "RegistrationDate").RangeAddress.FirstAddress.ColumnNumber).Value.ToString())
+                                };
+                            clientsList.Add(client);
+                        }
+                    }
+                    else if (worksheet.Name == "ProductCategories")
+                    {
+                        foreach (IXLRow row in worksheet.RowsUsed().Skip(1))
+                        {
+                            errindexrow++;
+                            var range = worksheet.RangeUsed();
+                            var table = range!.AsTable();
+                            ProductCategory category = new ProductCategory
+                                {
+                                    ProductCategoryId = int.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "ProductCategoryId").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    Name = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "Name").RangeAddress.FirstAddress.ColumnNumber).Value.ToString(),
+                                    Description = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "Description").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()
+                                };
+                            categoriesList.Add(category);
+                        }
+                    }
+                    else if (worksheet.Name == "Products")
+                    {
+                        foreach (IXLRow row in worksheet.RowsUsed().Skip(1))
+                        {
+                            errindexrow++;
+                            var range = worksheet.RangeUsed();
+                            var table = range!.AsTable();
+                            Product product = new Product
+                                {
+                                    ProductId = int.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "ProductId").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    Name = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "Name").RangeAddress.FirstAddress.ColumnNumber).Value.ToString(),
+                                    Price = decimal.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "Price").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    ProductCategoryId = int.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "ProductCategoryId").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    ImageUrl = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "ImageUrl").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()
+                                };
+                            productsList.Add(product);
+                        }
+                    }
+                    else if (worksheet.Name == "Orders")
+                    {
+                        foreach (IXLRow row in worksheet.RowsUsed().Skip(1))
+                        {
+                            errindexrow++;
+                            var range = worksheet.RangeUsed();
+                            var table = range!.AsTable();
+                            Order order = new Order
+                                {
+                                    OrderId = int.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "OrderId").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    ClientId = int.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "ClientId").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    OrderDate = DateTime.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "OrderDate").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    DeliveryAddress = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "DeliveryAddress").RangeAddress.FirstAddress.ColumnNumber).Value.ToString(),
+                                    Notes = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "Notes").RangeAddress.FirstAddress.ColumnNumber).Value.ToString(),
+                                    TotalAmount = decimal.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "TotalAmount").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    Status = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "Status").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()
+                                };
+                            ordersList.Add(order);
+                        }
+                    }
+                    else if (worksheet.Name == "OrderItems")
+                    {
+                        foreach (IXLRow row in worksheet.RowsUsed().Skip(1))
+                        {
+                            errindexrow++;
+                            var range = worksheet.RangeUsed();
+                            var table = range!.AsTable();
+                            OrderItem item = new OrderItem
+                                {
+                                    OrderItemId = int.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "OrderItemId").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    OrderId = int.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "OrderId").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    ProductId = int.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "ProductId").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    Quantity = int.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "Quantity").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    UnitPrice = decimal.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "UnitPrice").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                                    TotalPrice = decimal.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "TotalPrice").RangeAddress.FirstAddress.ColumnNumber).Value.ToString())
+                                };
+                            orderItemsList.Add(item);
+                        }
+                    }
+                }
+
+                errworksheet = "";
+
+                // Обнуляем ID, чтобы EF Core сгенерировал новые
+                foreach (var el in citiesList) { el.CityId = 0; }
+                foreach (var el in clientsList) { el.ClientId = 0; }
+                foreach (var el in categoriesList) { el.ProductCategoryId = 0; }
+                foreach (var el in productsList) { el.ProductId = 0; }
+                foreach (var el in ordersList) { el.OrderId = 0; }
+                foreach (var el in orderItemsList) { el.OrderItemId = 0; }
+
+                using (var tr = context.Database.BeginTransaction())
+                {
+                    context.AddRange(citiesList);
+                    context.AddRange(clientsList);
+                    context.AddRange(categoriesList);
+                    context.AddRange(productsList);
+                    context.AddRange(ordersList);
+                    context.AddRange(orderItemsList);
+                    await context.SaveChangesAsync();
+                    tr.Commit();
+                }
+            }
+            catch (Exception exception)
+            {
+                if (errworksheet != "")
+                    ErrorMessage = "Ошибка в импорте в таблице " + errworksheet + ", строка - " + errindexrow.ToString();
+                ErrorMessage = exception.Message;
+            }
+        }
+    }
+}

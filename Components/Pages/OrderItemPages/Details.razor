@@ -1,0 +1,53 @@
+﻿@page "/orderitems/details"
+@using Microsoft.EntityFrameworkCore
+@using CeramicOrder.Data
+@inject IDbContextFactory<CeramicOrder.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Просмотр</PageTitle>
+
+<h1>Просмотр</h1>
+
+<div>
+    <hr />
+    @if (orderitem is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else {
+        <dl class="row">
+            <dt class="col-sm-2">Заказ</dt>
+            <dd class="col-sm-10">@orderitem.OrderId</dd>
+            <dt class="col-sm-2">Изделие</dt>
+            <dd class="col-sm-10">@orderitem.ProductId</dd>
+            <dt class="col-sm-2">Количество</dt>
+            <dd class="col-sm-10">@orderitem.Quantity</dd>
+            <dt class="col-sm-2">Цена за единицу</dt>
+            <dd class="col-sm-10">@orderitem.UnitPrice</dd>
+            <dt class="col-sm-2">Общая цена</dt>
+            <dd class="col-sm-10">@orderitem.TotalPrice</dd>
+        </dl>
+        <div>
+            <a href="@($"/orderitems/edit?orderitemid={orderitem.OrderItemId}")">Редактировать</a> |
+            <a href="@($"/orderitems")">Возврат к списку позиций</a>
+        </div>
+    }
+</div>
+
+@code {
+    private OrderItem? orderitem;
+
+    [SupplyParameterFromQuery]
+    private int OrderItemId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        orderitem = await context.OrderItems.FirstOrDefaultAsync(m => m.OrderItemId == OrderItemId);
+
+        if (orderitem is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+}

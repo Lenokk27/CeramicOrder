@@ -1,0 +1,73 @@
+﻿@page "/orders/delete"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using CeramicOrder.Data
+@inject IDbContextFactory<CeramicOrder.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Удаление заказа</PageTitle>
+
+<h1>Удаление заказа</h1>
+
+<p>Вы уверены,что хотите удалить заказ?</p>
+<div>
+    <hr />
+    @if (order is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else {
+        <dl class="row">
+            <dt class="col-sm-2">Дата заказа</dt>
+            <dd class="col-sm-10">@order.OrderDate</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Адрес доставки</dt>
+            <dd class="col-sm-10">@order.DeliveryAddress</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Примечание</dt>
+            <dd class="col-sm-10">@order.Notes</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Сумма</dt>
+            <dd class="col-sm-10">@order.TotalAmount</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Статус</dt>
+            <dd class="col-sm-10">@order.Status</dd>
+        </dl>
+        <EditForm method="post" Model="order" OnValidSubmit="DeleteOrder" FormName="delete" Enhance>
+            <button type="submit" class="btn btn-danger" disabled="@(order is null)">Удалить</button> |
+            <a href="@($"/orders?clientid={order!.ClientId}")">Возврат к списку заказов</a>
+        </EditForm>
+    }
+</div>
+
+@code {
+    private Order? order;
+
+    [SupplyParameterFromQuery]
+    private int OrderId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        order = await context.Orders.FirstOrDefaultAsync(m => m.OrderId == OrderId);
+
+        if (order is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+
+    private async Task DeleteOrder()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.Orders.Remove(order!);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo($"/orders?clientid={order!.ClientId}");
+
+    }
+}

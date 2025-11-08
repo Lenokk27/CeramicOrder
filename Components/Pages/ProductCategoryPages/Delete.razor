@@ -1,0 +1,61 @@
+﻿@page "/productcategories/delete"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using CeramicOrder.Data
+@inject IDbContextFactory<CeramicOrder.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Удаление</PageTitle>
+
+<h1>Удаление</h1>
+
+<p>Вы уверены, что хотите удалить категорию?</p>
+<div>
+
+    <hr />
+    @if (productcategory is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else {
+        <dl class="row">
+            <dt class="col-sm-2">Название</dt>
+            <dd class="col-sm-10">@productcategory.Name</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Описание</dt>
+            <dd class="col-sm-10">@productcategory.Description</dd>
+        </dl>
+        <EditForm method="post" Model="productcategory" OnValidSubmit="DeleteProductCategory" FormName="delete" Enhance>
+            <button type="submit" class="btn btn-danger" disabled="@(productcategory is null)">Удалить</button> |
+            <a href="/productcategories">Возврат к списку категорий</a>
+        </EditForm>
+    }
+</div>
+
+@code {
+    private ProductCategory? productcategory;
+
+    [SupplyParameterFromQuery]
+    private int ProductCategoryId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        productcategory = await context.ProductCategories.FirstOrDefaultAsync(m => m.ProductCategoryId == ProductCategoryId);
+
+        if (productcategory is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+
+    private async Task DeleteProductCategory()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.ProductCategories.Remove(productcategory!);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/productcategories");
+    }
+}

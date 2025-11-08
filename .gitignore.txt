@@ -1,0 +1,37 @@
+# Build files
+bin/
+obj/
+Debug/
+Release/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Visual Studio
+.vs/
+*.cache
+*.log
+*.tmp
+
+# .NET
+*.dll
+*.exe
+*.pdb
+*.config
+*.runtimeconfig.json
+
+# EF Core / Database
+*.db
+*.sqlite
+
+# IDE
+.vscode/
+*.code-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+
+# NuGet
+packages/

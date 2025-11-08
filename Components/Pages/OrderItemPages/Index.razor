@@ -1,0 +1,112 @@
+﻿@page "/orderitems"
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.QuickGrid
+@using CeramicOrder.Data
+@implements IAsyncDisposable
+@inject IDbContextFactory<CeramicOrder.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Позиции</PageTitle>
+
+@if (op == 1)
+{
+    <h1>Позиции заказа № @id</h1>
+    <p>
+        <a href="@($"/orders?clientid={GetClientId()}")">Возврат к списку заказов</a>
+    </p>
+}
+else if (op == 2)
+{
+    <h1>Позиции изделия: @GetProductName()</h1>
+    <p>
+        <a href="@($"/products?productcategoryid={GetProductCategoryId()}")">Возврат к списку изделий</a>
+    </p>
+}
+else
+{
+    <p><em>Некорректный параметр op</em></p>
+    @: <text></text> @* Это нужно, чтобы Razor не ругался на отсутствие содержимого в else *@
+}
+
+<AuthorizeView Roles="Administrator">
+    <p>
+        <a href="@($"orderitems/create?id={id}&op={op}")">Добавить позицию</a>
+    </p>
+</AuthorizeView>
+
+<QuickGrid Class="table" Items="orderItemsQuery">
+    <PropertyColumn Title="Заказ" Property="orderitem => orderitem.OrderId" />
+    <PropertyColumn Title="Изделие" Property="orderitem => orderitem.Product!.Name" /> 
+    <PropertyColumn Title="Количество" Property="orderitem => orderitem.Quantity" />
+    <PropertyColumn Title="Цена за единицу" Property="orderitem => orderitem.UnitPrice" />
+    <PropertyColumn Title="Общая цена" Property="orderitem => orderitem.TotalPrice" />
+
+    <TemplateColumn Context="orderitem">
+        <AuthorizeView Roles="Administrator">
+            <a href="@($"orderitems/edit?orderitemid={orderitem.OrderItemId}&id={id}&op={op}")">Редактировать</a> |
+            <a href="@($"orderitems/delete?orderitemid={orderitem.OrderItemId}&id={id}&op={op}")">Удалить</a>
+        </AuthorizeView>
+        <a href="@($"orderitems/details?orderitemid={orderitem.OrderItemId}")">Просмотр</a>
+    </TemplateColumn>
+</QuickGrid>
+
+@code {
+    [SupplyParameterFromQuery]
+    private int? id { get; set; }
+
+    [SupplyParameterFromQuery]
+    private int? op { get; set; }
+
+    private ApplicationDbContext context = default!;
+    private IQueryable<OrderItem>? orderItemsQuery;
+
+    protected override void OnInitialized()
+    {
+        context = DbFactory.CreateDbContext();
+
+        if (id == null || op == null || (op != 1 && op != 2))
+        {
+            NavigationManager.NavigateTo("notfound");
+            return;
+        }
+
+      
+        if (op == 1)
+        {
+            // op=1 
+            orderItemsQuery = context.OrderItems
+                .Where(oi => oi.OrderId == id)
+                .Include(oi => oi.Product); 
+        }
+        else if (op == 2)
+        {
+            // op=2
+            orderItemsQuery = context.OrderItems
+                .Where(oi => oi.ProductId == id)
+                .Include(oi => oi.Order); 
+        }
+    }
+
+    private int GetClientId()
+    {
+        if (op != 1 || id == null) return 0;
+        var order = context.Orders.FirstOrDefault(o => o.OrderId == id);
+        return order?.ClientId ?? 0;
+    }
+
+    private string GetProductName()
+    {
+        if (op != 2 || id == null) return "Неизвестно";
+        var product = context.Products.FirstOrDefault(p => p.ProductId == id);
+        return product?.Name ?? "Неизвестно";
+    }
+
+    private int GetProductCategoryId()
+    {
+        if (op != 2 || id == null) return 0;
+        var product = context.Products.FirstOrDefault(p => p.ProductId == id);
+        return product?.ProductCategoryId ?? 0;
+    }
+
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+}

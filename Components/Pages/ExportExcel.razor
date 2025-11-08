@@ -1,0 +1,156 @@
+﻿@page "/exportexcel"
+@using ClosedXML.Excel
+@using Microsoft.EntityFrameworkCore
+@using CeramicOrder.Data
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@implements IAsyncDisposable
+@rendermode InteractiveServer
+@inject IJSRuntime js
+
+<PageTitle>Экспорт в Excel</PageTitle>
+
+<h1>Экспорт в Excel</h1>
+
+<button type="button" class="btn btn-success mb-2" @onclick="ExportXLS">Экспорт всех таблиц в Excel</button>
+
+@code {
+    ApplicationDbContext context = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        context = DbFactory.CreateDbContext();
+    }
+
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+
+    public async Task ExportXLS()
+    {
+        var XLSStream = ExportXLSData();
+        await js.InvokeVoidAsync("BlazorDownloadFile", "Керамические_изделия.xlsx", XLSStream);
+    }
+
+    private byte[] ExportXLSData()
+    {
+        using var workbook = new XLWorkbook();
+
+        // Лист: Cities
+        var worksheet1 = workbook.Worksheets.Add("Cities");
+        worksheet1.Cell(1, 1).Value = "CityId";
+        worksheet1.Cell(1, 2).Value = "CityName";
+        worksheet1.Row(1).Style.Font.Bold = true;
+        int i = 2;
+        foreach (var city in context.Cities)
+        {
+            worksheet1.Cell(i, 1).Value = city.CityId;
+            worksheet1.Cell(i, 2).Value = city.CityName;
+            i++;
+        }
+
+        // Лист: Clients
+        var worksheet2 = workbook.Worksheets.Add("Clients");
+        worksheet2.Cell(1, 1).Value = "ClientId";
+        worksheet2.Cell(1, 2).Value = "Surname";
+        worksheet2.Cell(1, 3).Value = "Name";
+        worksheet2.Cell(1, 4).Value = "SecSurname";
+        worksheet2.Cell(1, 5).Value = "PhoneNumber";
+        worksheet2.Cell(1, 6).Value = "Email";
+        worksheet2.Cell(1, 7).Value = "Address";
+        worksheet2.Cell(1, 8).Value = "RegistrationDate";
+        worksheet2.Row(1).Style.Font.Bold = true;
+        i = 2;
+        foreach (var client in context.Clients)
+        {
+            worksheet2.Cell(i, 1).Value = client.ClientId;
+            worksheet2.Cell(i, 2).Value = client.Surname;
+            worksheet2.Cell(i, 3).Value = client.Name;
+            worksheet2.Cell(i, 4).Value = client.SecSurname;
+            worksheet2.Cell(i, 5).Value = client.PhoneNumber;
+            worksheet2.Cell(i, 6).Value = client.Email;
+            worksheet2.Cell(i, 7).Value = client.Address;
+            worksheet2.Cell(i, 8).Value = client.RegistrationDate;
+            i++;
+        }
+
+        // Лист: ProductCategories
+        var worksheet3 = workbook.Worksheets.Add("ProductCategories");
+        worksheet3.Cell(1, 1).Value = "ProductCategoryId";
+        worksheet3.Cell(1, 2).Value = "Name";
+        worksheet3.Cell(1, 3).Value = "Description";
+        worksheet3.Row(1).Style.Font.Bold = true;
+        i = 2;
+        foreach (var category in context.ProductCategories)
+        {
+            worksheet3.Cell(i, 1).Value = category.ProductCategoryId;
+            worksheet3.Cell(i, 2).Value = category.Name;
+            worksheet3.Cell(i, 3).Value = category.Description;
+            i++;
+        }
+
+        // Лист: Products
+        var worksheet4 = workbook.Worksheets.Add("Products");
+        worksheet4.Cell(1, 1).Value = "ProductId";
+        worksheet4.Cell(1, 2).Value = "Name";
+        worksheet4.Cell(1, 3).Value = "Price";
+        worksheet4.Cell(1, 4).Value = "ProductCategoryId";
+        worksheet4.Cell(1, 5).Value = "ImageUrl";
+        worksheet4.Row(1).Style.Font.Bold = true;
+        i = 2;
+        foreach (var product in context.Products)
+        {
+            worksheet4.Cell(i, 1).Value = product.ProductId;
+            worksheet4.Cell(i, 2).Value = product.Name;
+            worksheet4.Cell(i, 3).Value = product.Price;
+            worksheet4.Cell(i, 4).Value = product.ProductCategoryId;
+            worksheet4.Cell(i, 5).Value = product.ImageUrl;
+            i++;
+        }
+
+        // Лист: Orders
+        var worksheet5 = workbook.Worksheets.Add("Orders");
+        worksheet5.Cell(1, 1).Value = "OrderId";
+        worksheet5.Cell(1, 2).Value = "ClientId";
+        worksheet5.Cell(1, 3).Value = "OrderDate";
+        worksheet5.Cell(1, 4).Value = "DeliveryAddress";
+        worksheet5.Cell(1, 5).Value = "Notes";
+        worksheet5.Cell(1, 6).Value = "TotalAmount";
+        worksheet5.Cell(1, 7).Value = "Status";
+        worksheet5.Row(1).Style.Font.Bold = true;
+        i = 2;
+        foreach (var order in context.Orders)
+        {
+            worksheet5.Cell(i, 1).Value = order.OrderId;
+            worksheet5.Cell(i, 2).Value = order.ClientId;
+            worksheet5.Cell(i, 3).Value = order.OrderDate;
+            worksheet5.Cell(i, 4).Value = order.DeliveryAddress;
+            worksheet5.Cell(i, 5).Value = order.Notes;
+            worksheet5.Cell(i, 6).Value = order.TotalAmount;
+            worksheet5.Cell(i, 7).Value = order.Status;
+            i++;
+        }
+
+        // Лист: OrderItems
+        var worksheet6 = workbook.Worksheets.Add("OrderItems");
+        worksheet6.Cell(1, 1).Value = "OrderItemId";
+        worksheet6.Cell(1, 2).Value = "OrderId";
+        worksheet6.Cell(1, 3).Value = "ProductId";
+        worksheet6.Cell(1, 4).Value = "Quantity";
+        worksheet6.Cell(1, 5).Value = "UnitPrice";
+        worksheet6.Cell(1, 6).Value = "TotalPrice";
+        worksheet6.Row(1).Style.Font.Bold = true;
+        i = 2;
+        foreach (var item in context.OrderItems)
+        {
+            worksheet6.Cell(i, 1).Value = item.OrderItemId;
+            worksheet6.Cell(i, 2).Value = item.OrderId;
+            worksheet6.Cell(i, 3).Value = item.ProductId;
+            worksheet6.Cell(i, 4).Value = item.Quantity;
+            worksheet6.Cell(i, 5).Value = item.UnitPrice;
+            worksheet6.Cell(i, 6).Value = item.TotalPrice;
+            i++;
+        }
+
+        MemoryStream XLSStream = new();
+        workbook.SaveAs(XLSStream);
+        return XLSStream.ToArray();
+    }
+}

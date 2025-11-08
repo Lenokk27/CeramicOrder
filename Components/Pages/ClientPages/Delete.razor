@@ -1,0 +1,80 @@
+﻿@page "/clients/delete"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using CeramicOrder.Data
+@inject IDbContextFactory<CeramicOrder.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Удаление</PageTitle>
+
+<h1>Удаление</h1>
+
+<p>Вы уверены,что хотите удалить клиента?</p>
+<div>
+    <hr />
+    @if (client is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else {
+        <dl class="row">
+            <dt class="col-sm-2">Фамилия</dt>
+            <dd class="col-sm-10">@client.Surname</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Имя</dt>
+            <dd class="col-sm-10">@client.Name</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Отчество</dt>
+            <dd class="col-sm-10">@client.SecSurname</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Номер телефона</dt>
+            <dd class="col-sm-10">@client.PhoneNumber</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Email</dt>
+            <dd class="col-sm-10">@client.Email</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Адрес</dt>
+            <dd class="col-sm-10">@client.Address</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Дата регистрации</dt>
+            <dd class="col-sm-10">@client.RegistrationDate</dd>
+        </dl>
+        <EditForm method="post" Model="client" OnValidSubmit="DeleteClient" FormName="delete" Enhance>
+            <button type="submit" class="btn btn-danger" disabled="@(client is null)">Удалить</button> |
+            <a href="/clients">Возврат к списку клиентов</a>
+        </EditForm>
+    }
+</div>
+
+@code {
+    private Client? client;
+
+    [SupplyParameterFromQuery]
+    private int ClientId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        client = await context.Clients.FirstOrDefaultAsync(m => m.ClientId == ClientId);
+
+        if (client is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+
+    private async Task DeleteClient()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.Clients.Remove(client!);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/clients");
+    }
+}

@@ -1,0 +1,45 @@
+﻿@page "/clients"
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.QuickGrid
+@using CeramicOrder.Data
+@implements IAsyncDisposable
+@inject IDbContextFactory<CeramicOrder.Data.ApplicationDbContext> DbFactory
+
+<PageTitle>Клиенты</PageTitle>
+
+<h1>Клиенты</h1>
+<AuthorizeView Roles="Administrator">
+<p>
+    <a href="clients/create">Добавить</a>
+</p>
+</AuthorizeView>
+<QuickGrid Class="table" Items="context.Clients">
+    <PropertyColumn Title="Фамилия" Property="client => client.Surname" />
+    <PropertyColumn Title="Имя" Property="client => client.Name" />
+    <PropertyColumn Title="Отчество" Property="client => client.SecSurname" />
+    <PropertyColumn Title="Номер телефона" Property="client => client.PhoneNumber" />
+    <PropertyColumn Title="Email" Property="client => client.Email" />
+    <PropertyColumn Title="Адрес" Property="client => client.Address" />
+    @* <PropertyColumn Title="Дата регистрации" Property="client => client.RegistrationDate" /> *@
+    <PropertyColumn Title="Количество заказов" Property="client => client.Orders!.Count()" />
+
+    <TemplateColumn Context="client">
+        <a href="@($"orders?clientid={client.ClientId}")">Заказы</a> |
+        <AuthorizeView Roles="Administrator">
+        <a href="@($"clients/edit?clientid={client.ClientId}")">Редактировать</a> |
+        <a href="@($"clients/delete?clientid={client.ClientId}")">Удалить</a>
+        </AuthorizeView>
+        <a href="@($"clients/details?clientid={client.ClientId}")">Просмотр</a>
+    </TemplateColumn>
+</QuickGrid>
+
+@code {
+    private ApplicationDbContext context = default!;
+
+    protected override void OnInitialized()
+    {
+        context = DbFactory.CreateDbContext();
+    }
+
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+}

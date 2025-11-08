@@ -1,0 +1,87 @@
+﻿@page "/orders/create"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using CeramicOrder.Data
+@inject IDbContextFactory<CeramicOrder.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Создать</PageTitle>
+
+<h1>Создать</h1>
+
+<hr />
+<div class="row">
+    <div class="col-md-4">
+        <EditForm method="post" Model="Order" OnValidSubmit="AddOrder" FormName="create" Enhance>
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" role="alert"/>
+            <div class="mb-3">
+                <input type="hidden" name="Order.ClientId" @bind="Order.ClientId" class="form-control>
+            </div>
+            <div class="mb-3">
+                <label for="orderdate" class="form-label">Дата заказа:</label> 
+                <InputDate id="orderdate" @bind-Value="Order.OrderDate" class="form-control" /> 
+                <ValidationMessage For="() => Order.OrderDate" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="deliveryaddress" class="form-label">Адрес доставки:</label> 
+                <InputText id="deliveryaddress" @bind-Value="Order.DeliveryAddress" class="form-control" /> 
+                <ValidationMessage For="() => Order.DeliveryAddress" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="notes" class="form-label">Примечание:</label> 
+                <InputText id="notes" @bind-Value="Order.Notes" class="form-control" /> 
+                <ValidationMessage For="() => Order.Notes" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="totalamount" class="form-label">Сумма:</label> 
+                <InputNumber id="totalamount" @bind-Value="Order.TotalAmount" class="form-control" /> 
+                <ValidationMessage For="() => Order.TotalAmount" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="status" class="form-label">Статус:</label> 
+                <InputSelect @bind-Value="Order.Status" class="form-control">
+                    <option value="">-- Выберите --</option>
+                    <option value="Новый">Новый</option>
+                    <option value="В производстве">В производстве</option>
+                    <option value="Готов">Готов</option>
+                    <option value="Доставлен">Доставлен</option>
+                </InputSelect>
+                <ValidationMessage For="() => Order.Status" class="text-danger" /> 
+            </div>        
+            <button type="submit" class="btn btn-primary">Создать</button>
+        </EditForm>
+    </div>
+</div>
+
+<div>
+    <a href="@($"/orders?clientid={ClientId}")">Возврат к списку заказов</a>
+</div>
+
+@code {
+    [SupplyParameterFromForm]
+    private Order Order { get; set; } = new();
+
+    [SupplyParameterFromQuery]
+    public int? ClientId { get; set; }
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ClientId == null)
+        {
+            NavigationManager.NavigateTo("notfound");
+            return;
+        }
+
+        Order.ClientId = ClientId.Value;
+    }
+     private async Task AddOrder()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.Orders.Add(Order);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo($"/orders?clientid={ClientId}");
+    }
+}

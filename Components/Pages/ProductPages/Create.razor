@@ -1,0 +1,70 @@
+﻿@page "/products/create"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using CeramicOrder.Data
+@inject IDbContextFactory<CeramicOrder.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Создать</PageTitle>
+
+<h1>Создать</h1>
+
+<hr />
+<div class="row">
+    <div class="col-md-4">
+        <EditForm method="post" Model="Product" OnValidSubmit="AddProduct" FormName="create" Enhance>
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" role="alert"/>
+            <div class="mb-3">
+                <label for="name" class="form-label">Название:</label> 
+                <InputText id="name" @bind-Value="Product.Name" class="form-control" aria-required="true"/> 
+                <ValidationMessage For="() => Product.Name" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="price" class="form-label">Цена:</label> 
+                <InputNumber id="price" @bind-Value="Product.Price" class="form-control" /> 
+                <ValidationMessage For="() => Product.Price" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <input type="hidden" name="Product.ProductCategoryId" @bind="Product.ProductCategoryId" class="form-control>
+
+            </div>        
+            <div class="mb-3">
+                <label for="imageurl" class="form-label">Ссылка на фото:</label> 
+                <InputText id="imageurl" @bind-Value="Product.ImageUrl" class="form-control" /> 
+                <ValidationMessage For="() => Product.ImageUrl" class="text-danger" /> 
+            </div>        
+            <button type="submit" class="btn btn-primary">Создать</button>
+        </EditForm>
+    </div>
+</div>
+
+<div>
+    <a href="/products?productcategoryid=@ProductCategoryId">Возврат к списку изделий</a>
+</div>
+
+@code {
+    [SupplyParameterFromQuery]
+    public int? ProductCategoryId { get; set; }
+    [SupplyParameterFromForm]
+    private Product Product { get; set; } = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        if (ProductCategoryId == null)
+        {
+            NavigationManager.NavigateTo("not found");
+        }
+        Product.ProductCategoryId = ProductCategoryId ?? 0; 
+    }
+    // To protect from overposting attacks, see https://learn.microsoft.com/aspnet/core/blazor/forms/#mitigate-overposting-attacks.
+    private async Task AddProduct()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.Products.Add(Product);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/products?productcategoryid=" + ProductCategoryId.ToString());
+    }
+}

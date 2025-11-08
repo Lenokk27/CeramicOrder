@@ -1,0 +1,72 @@
+﻿@page "/orderitems/delete"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using CeramicOrder.Data
+@inject IDbContextFactory<CeramicOrder.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Удаление позиции</PageTitle>
+
+<h1>Удаление позиции</h1>
+
+<p>Вы уверены, что хотите удалить позицию?</p>
+<div>
+    <hr />
+    @if (orderitem is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else {
+        <dl class="row">
+            <dt class="col-sm-2">Заказ</dt>
+            <dd class="col-sm-10">@orderitem.OrderId</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Изделие</dt>
+            <dd class="col-sm-10">@orderitem.ProductId</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Количество</dt>
+            <dd class="col-sm-10">@orderitem.Quantity</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Цена за единицу</dt>
+            <dd class="col-sm-10">@orderitem.UnitPrice</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Общая цена</dt>
+            <dd class="col-sm-10">@orderitem.TotalPrice</dd>
+        </dl>
+        <EditForm method="post" Model="orderitem" OnValidSubmit="DeleteOrderItem" FormName="delete" Enhance>
+            <button type="submit" class="btn btn-danger" disabled="@(orderitem is null)">Удалить</button> |
+            <a href="/orderitems">Возврат к списку</a>
+        </EditForm>
+    }
+</div>
+
+@code {
+    private OrderItem? orderitem;
+
+    [SupplyParameterFromQuery]
+    private int OrderItemId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        orderitem = await context.OrderItems.FirstOrDefaultAsync(m => m.OrderItemId == OrderItemId);
+
+        if (orderitem is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+
+    private async Task DeleteOrderItem()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.OrderItems.Remove(orderitem!);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/orderitems");
+    }
+}

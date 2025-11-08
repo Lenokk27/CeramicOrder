@@ -1,0 +1,75 @@
+﻿@page "/clients/create"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using CeramicOrder.Data
+@inject IDbContextFactory<CeramicOrder.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Создать</PageTitle>
+
+<h1>Создать</h1>
+
+<hr />
+<div class="row">
+    <div class="col-md-4">
+        <EditForm method="post" Model="Client" OnValidSubmit="AddClient" FormName="create" Enhance>
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" role="alert"/>
+            <div class="mb-3">
+                <label for="surname" class="form-label">Фамилия:</label> 
+                <InputText id="surname" @bind-Value="Client.Surname" class="form-control" aria-required="true"/> 
+                <ValidationMessage For="() => Client.Surname" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="name" class="form-label">Имя:</label> 
+                <InputText id="name" @bind-Value="Client.Name" class="form-control" aria-required="true"/> 
+                <ValidationMessage For="() => Client.Name" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="secsurname" class="form-label">Отчество:</label> 
+                <InputText id="secsurname" @bind-Value="Client.SecSurname" class="form-control" aria-required="true"/> 
+                <ValidationMessage For="() => Client.SecSurname" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="phonenumber" class="form-label">Номер телефона:</label> 
+                <InputText id="phonenumber" @bind-Value="Client.PhoneNumber" class="form-control" /> 
+                <ValidationMessage For="() => Client.PhoneNumber" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="email" class="form-label">Email:</label> 
+                <InputText id="email" @bind-Value="Client.Email" class="form-control" /> 
+                <ValidationMessage For="() => Client.Email" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="address" class="form-label">Адрес:</label> 
+                <InputText id="address" @bind-Value="Client.Address" class="form-control" /> 
+                <ValidationMessage For="() => Client.Address" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="registrationdate" class="form-label">Дата регистрации:</label> 
+                <InputDate id="registrationdate" @bind-Value="Client.RegistrationDate" class="form-control" /> 
+                <ValidationMessage For="() => Client.RegistrationDate" class="text-danger" /> 
+            </div>        
+            <button type="submit" class="btn btn-primary">Создать</button>
+        </EditForm>
+    </div>
+</div>
+
+<div>
+    <a href="/clients">Возврат к списку клиентов</a>
+</div>
+
+@code {
+    [SupplyParameterFromForm]
+    private Client Client { get; set; } = new();
+
+    // To protect from overposting attacks, see https://learn.microsoft.com/aspnet/core/blazor/forms/#mitigate-overposting-attacks.
+    private async Task AddClient()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.Clients.Add(Client);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/clients");
+    }
+}

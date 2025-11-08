@@ -1,0 +1,42 @@
+﻿@page "/productcategories"
+
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.QuickGrid
+@using CeramicOrder.Data
+@implements IAsyncDisposable
+@inject IDbContextFactory<CeramicOrder.Data.ApplicationDbContext> DbFactory
+
+<PageTitle>Категории</PageTitle>
+
+<h1>Категории</h1>
+<AuthorizeView Roles="Administrator">
+<p>
+    <a href="productcategories/create">Добавить</a>
+</p>
+</AuthorizeView>
+<QuickGrid Class="table" Items="context.ProductCategories">
+    <PropertyColumn Title="Название" Property="productcategory => productcategory.Name" />
+    <PropertyColumn Title="Описание" Property="productcategory => productcategory.Description" />
+    <PropertyColumn Title="Количество изделий" Property="productcategory => productcategory.Products!.Count()" />
+
+    <TemplateColumn Context="productcategory">
+        <a href="@($"products?productcategoryid={productcategory.ProductCategoryId}")">Изделия</a> |
+        <AuthorizeView Roles="Administrator">
+        <a href="@($"productcategories/edit?productcategoryid={productcategory.ProductCategoryId}")">Редактировать</a> |
+
+        <a href="@($"productcategories/delete?productcategoryid={productcategory.ProductCategoryId}")">Удалить</a>
+        </AuthorizeView>
+        <a href="@($"productcategories/details?productcategoryid={productcategory.ProductCategoryId}")">Просмотр</a> 
+    </TemplateColumn>
+</QuickGrid>
+
+@code {
+    private ApplicationDbContext context = default!;
+
+    protected override void OnInitialized()
+    {
+        context = DbFactory.CreateDbContext();
+    }
+
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+}

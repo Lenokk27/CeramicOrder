@@ -1,0 +1,146 @@
+﻿@page "/orderitems/create"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using CeramicOrder.Data
+@inject IDbContextFactory<CeramicOrder.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Добавить</PageTitle>
+
+<h1>Добавить</h1>
+
+<h2>OrderItem</h2>
+<hr />
+<div class="row">
+    <div class="col-md-4">
+        <EditForm method="post" Model="OrderItem" OnValidSubmit="AddOrderItem" FormName="create" Enhance>
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" role="alert"/>
+
+            @if(op == 2)
+            {
+                <div class="mb-3">
+                    <label for="orderid" class="form-label">Заказ:</label>
+                    <InputSelect id="orderid" @bind-Value="OrderItem.OrderId" class="form-control">
+                        <option value="">...</option>
+                        @if(orders!= null)
+                        {
+                            @foreach(var order in orders)
+                            {
+                                <option value="@order.OrderId">@order.OrderId</option>
+                            }
+                        }
+
+                    </InputSelect>
+                    <ValidationMessage For="() => OrderItem.OrderId" class="text-danger" />
+                </div>
+                <input  type="hidden" name="OrderItem.ProductId" id="productid" @bind="OrderItem.ProductId" />
+            }
+            else if (op == 1)
+            {
+                <div class="mb-3">
+                    <label for="productid" class="form-label">Изделие:</label>
+                    <InputSelect id="productid" @bind-Value="OrderItem.ProductId" class="form-control">
+                        <option value="">...</option>
+                        @if (products != null)
+                        {
+                            @foreach (var product in products)
+                            {
+                                <option value="@product.ProductId">@product.Name</option>
+                            }
+                        }
+
+                    </InputSelect>
+                    <ValidationMessage For="() => OrderItem.ProductId" class="text-danger" />
+                </div>
+                <input type="hidden" name="OrderItem.OrderId" id="orderid" @bind="OrderItem.OrderId" />
+            }
+            <div class="mb-3">
+                <label for="quantity" class="form-label">Количество:</label> 
+                <InputNumber id="quantity" @bind-Value="OrderItem.Quantity" class="form-control" aria-required="true"/> 
+                <ValidationMessage For="() => OrderItem.Quantity" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="unitprice" class="form-label">Цена за единицу:</label> 
+                <InputNumber id="unitprice" @bind-Value="OrderItem.UnitPrice" class="form-control" aria-required="true"/> 
+                <ValidationMessage For="() => OrderItem.UnitPrice" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="totalprice" class="form-label">Общая цена:</label> 
+                <InputNumber id="totalprice" @bind-Value="OrderItem.TotalPrice" class="form-control" aria-required="true"/> 
+                <ValidationMessage For="() => OrderItem.TotalPrice" class="text-danger" /> 
+            </div>        
+            <button type="submit" class="btn btn-primary">Создать</button>
+        </EditForm>
+    </div>
+</div>
+
+<div class="mt-3">
+    @if (op == 1)
+    {
+        <a href="@($"/orders?clientid={GetClientId()}")">Возврат к списку заказов</a>
+    }
+    else if (op == 2)
+    {
+        <a href="@($"/products?productcategoryid={GetProductCategoryId()}")">Возврат к списку изделий</a>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery]
+    private int? id { get; set; }
+
+    [SupplyParameterFromQuery]
+    private int? op { get; set; }
+
+    [SupplyParameterFromForm]
+    private OrderItem OrderItem { get; set; } = new();
+    private List<Order> orders = new();
+    private List<Product> products = new();
+
+    // public IEnumerable<Product> products = default!;
+
+    // public IEnumerable<Order> orders = default!;
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        if (id == null || op == null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+        if (op == 1)
+        {
+            products = await context.Products.ToListAsync();
+            OrderItem.OrderId = id;
+        }
+        else
+        {
+            orders = await context.Orders.ToListAsync();
+            OrderItem.ProductId = id;
+        }
+    }
+    // To protect from overposting attacks, see https://learn.microsoft.com/aspnet/core/blazor/forms/#mitigate-overposting-attacks.
+    private async Task AddOrderItem()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.OrderItems.Add(OrderItem);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/orderitems?id="+id.ToString()+"&op="+op.ToString());
+    }
+    private int GetClientId()
+    {
+        if (op != 1 || id == null) return 0;
+        using var context = DbFactory.CreateDbContext();
+        var order = context.Orders.FirstOrDefault(o => o.OrderId == id);
+        return order?.ClientId ?? 0;
+    }
+
+    private int GetProductCategoryId()
+    {
+        if (op != 2 || id == null) return 0;
+        using var context = DbFactory.CreateDbContext();
+        var product = context.Products.FirstOrDefault(p => p.ProductId == id);
+        return product?.ProductCategoryId ?? 0;
+    }
+}
